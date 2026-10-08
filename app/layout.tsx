@@ -7,6 +7,7 @@ import { CommandPalette } from "@/components/shell/CommandPalette";
 import { SmoothScrollProvider } from "@/components/providers/SmoothScrollProvider";
 import { KonamiWatcher } from "@/components/providers/KonamiWatcher";
 import { ViewTransitions } from "@/components/providers/ViewTransitions";
+import { RouteProgress } from "@/components/providers/RouteProgress";
 import { PostHogProvider } from "@/components/providers/PostHogProvider";
 import { ConsoleBanner } from "@/components/providers/ConsoleBanner";
 import { EasterEggToaster } from "@/components/providers/EasterEggToaster";
@@ -92,6 +93,7 @@ export default function RootLayout({
         >
           skip to content
         </a>
+        <RouteProgress />
         <div
           hidden
           aria-hidden
