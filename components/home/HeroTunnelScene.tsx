@@ -5,7 +5,8 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { LocatorHUD } from "@/components/home/LocatorHUD";
 import { HeroName } from "@/components/home/HeroName";
-import { getLenis } from "@/lib/smoothScroll";
+import { getLenis, setGliding } from "@/lib/smoothScroll";
+import { setGlobeFaded } from "@/lib/globeVisibility";
 
 if (typeof window !== "undefined") {
   gsap.registerPlugin(ScrollTrigger);
@@ -41,12 +42,13 @@ function HeroFallback() {
  * [data-tunnel-rings] group up from the center, so the rings expand outward and
  * sweep past the viewer — the "moving into the scene" illusion, without the
  * off-axis drift that 3D perspective introduces. The radial + linear vignettes
- * melt the outermost rings into the dark.
+ * melt the outermost rings into the dark. will-change keeps the group on its
+ * own compositor layer, so the per-frame scale doesn't re-raster every glow.
  */
 function TunnelRings() {
   return (
     <div className="absolute inset-0" aria-hidden>
-      <div data-tunnel-rings className="absolute inset-0">
+      <div data-tunnel-rings className="absolute inset-0 will-change-transform">
         {Array.from({ length: RING_COUNT }).map((_, i) => {
           // Rounded to a fixed precision so the server and client serialize the
           // identical string (Math.pow isn't bit-identical across JS engines).
@@ -180,7 +182,9 @@ function PinnedScene({ Globe }: { Globe: ComponentType | null }) {
           trigger: track,
           start: "top top",
           end: "bottom bottom",
-          scrub: 0.8,
+          // Lenis already smooths the scroll; a numeric scrub would smooth it a
+          // second time and leave the scene trailing the reader's input.
+          scrub: true,
           invalidateOnRefresh: true,
         },
       });
@@ -204,8 +208,22 @@ function PinnedScene({ Globe }: { Globe: ComponentType | null }) {
       // ── Phase 2 · fly *into* the globe; tunnel surfaces behind it ─────────
       if (name)
         tl.to(name, { scale: 0.08, opacity: 0, ease: "power2.in", duration: 1.3 }, 1);
-      if (globe)
-        tl.to(globe, { scale: 3.6, opacity: 0, ease: "power2.in", duration: 1.3 }, 1);
+      if (globe) {
+        // autoAlpha, not just opacity: the faded canvas must also stop catching
+        // the pointer, or it shows a grab cursor over the tunnel and drags spin
+        // a globe nobody can see.
+        const globeOut = gsap.to(globe, {
+          scale: 3.6,
+          autoAlpha: 0,
+          ease: "power2.in",
+          duration: 1.3,
+        });
+        tl.add(globeOut, 1);
+        // Once it has fully faded, park the globe's WebGL loop until the reader
+        // scrolls back up instead of rendering it unseen behind the tunnel.
+        const fadedAt = globeOut.endTime();
+        tl.eventCallback("onUpdate", () => setGlobeFaded(tl.time() >= fadedAt));
+      }
       if (tunnel)
         tl.to(tunnel, { opacity: 1, ease: "power1.out", duration: 1.0 }, 1);
 
@@ -242,11 +260,24 @@ function PinnedScene({ Globe }: { Globe: ComponentType | null }) {
           trigger: warroom,
           start: "top bottom",
           onEnter: () => {
+            const lenis = getLenis();
+            if (!lenis) return;
             // Lock + force the glide so leftover wheel/touch momentum can't
             // override it. Without lock the pull-up only "takes" at some scroll
             // speeds and silently no-ops at others (the up-snap below already
-            // locks for the same reason).
-            getLenis()?.scrollTo(warroom, { duration: 1.0, lock: true, force: true });
+            // locks for the same reason). Land a couple of px past the top:
+            // 360svh rarely ends on a whole pixel, and stopping a fraction short
+            // leaves the up-snap's "top top" start un-entered, so scrolling
+            // straight back up would never fire its onLeaveBack. The warroom's
+            // panels hold their reveal until the glide lands (holdDuringGlide).
+            setGliding(true);
+            lenis.scrollTo(warroom, {
+              offset: 2,
+              duration: 1.0,
+              lock: true,
+              force: true,
+              onComplete: () => setGliding(false),
+            });
           },
         });
         const snapUp = ScrollTrigger.create({
@@ -281,6 +312,8 @@ function PinnedScene({ Globe }: { Globe: ComponentType | null }) {
     return () => {
       triggers.forEach((t) => t.kill());
       ctx.revert();
+      setGlobeFaded(false);
+      setGliding(false);
     };
   }, []);
 

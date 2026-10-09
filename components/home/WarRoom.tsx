@@ -30,7 +30,7 @@ export function WarRoom() {
         </div>
 
         <div className="grid gap-8 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
-          <RevealStagger className="flex flex-col gap-6">
+          <RevealStagger holdDuringGlide className="flex flex-col gap-6">
             <RevealItem>
               <PhotoCard />
             </RevealItem>
@@ -42,7 +42,7 @@ export function WarRoom() {
             </RevealItem>
           </RevealStagger>
 
-          <RevealStagger className="flex flex-col gap-8">
+          <RevealStagger holdDuringGlide className="flex flex-col gap-8">
             <RevealItem>
               <ExperiencePanel />
             </RevealItem>

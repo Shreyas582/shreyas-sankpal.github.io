@@ -7,7 +7,7 @@ export const site = {
     "Backend engineer turned security grad student. Previously shipped Python/FastAPI on GCP; now building at the seam of cybersecurity, software, and AI/ML.",
   availability: {
     enabled: true,
-    text: "AVAILABLE — Summer 2026 SWE/Security Intern",
+    text: "AVAILABLE — Summer 2027 Full-Time SWE/Security",
   },
   location: {
     city: "Brooklyn, NY",

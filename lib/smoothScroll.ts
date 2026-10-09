@@ -12,3 +12,26 @@ export function setLenis(l: Lenis | null) {
 export function getLenis(): Lenis | null {
   return instance;
 }
+
+// Whether a programmatic Lenis glide (the home scene's snap to the warroom) is
+// in flight. Reveals can hold until it lands: first-painting new content can
+// stall the GPU while it compiles shaders, which would visibly hitch the glide.
+type GlideListener = (gliding: boolean) => void;
+
+let gliding = false;
+const glideListeners = new Set<GlideListener>();
+
+export function setGliding(next: boolean) {
+  if (next === gliding) return;
+  gliding = next;
+  glideListeners.forEach((l) => l(next));
+}
+
+/** Subscribe to glide changes; the listener is also called once immediately. */
+export function onGlidingChange(listener: GlideListener): () => void {
+  glideListeners.add(listener);
+  listener(gliding);
+  return () => {
+    glideListeners.delete(listener);
+  };
+}

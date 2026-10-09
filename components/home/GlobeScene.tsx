@@ -3,6 +3,7 @@
 import { Canvas } from "@react-three/fiber";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Globe } from "./Globe";
+import { onGlobeFaded } from "@/lib/globeVisibility";
 
 function detectQuality(): "low" | "high" {
   if (typeof window === "undefined") return "high";
@@ -19,9 +20,10 @@ function detectQuality(): "low" | "high" {
 export function GlobeScene() {
   const [quality, setQuality] = useState<"low" | "high">("high");
   const containerRef = useRef<HTMLDivElement>(null);
-  // Gate the WebGL render loop: only run while the globe is on-screen and the
-  // tab is visible. Otherwise the canvas keeps drawing at 60fps behind the
-  // warroom (and on hidden tabs), permanently competing with scroll.
+  // Gate the WebGL render loop: only run while the globe is on-screen, not
+  // faded out by the home scroll scene, and the tab is visible. Otherwise the
+  // canvas keeps drawing at 60fps behind the tunnel and the warroom (and on
+  // hidden tabs), permanently competing with scroll.
   const [active, setActive] = useState(true);
 
   useEffect(() => {
@@ -33,7 +35,8 @@ export function GlobeScene() {
     if (!el) return;
 
     let onScreen = true;
-    const sync = () => setActive(onScreen && !document.hidden);
+    let faded = false;
+    const sync = () => setActive(onScreen && !faded && !document.hidden);
 
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -44,9 +47,15 @@ export function GlobeScene() {
     );
     observer.observe(el);
 
+    const offFaded = onGlobeFaded((f) => {
+      faded = f;
+      sync();
+    });
+
     document.addEventListener("visibilitychange", sync);
     return () => {
       observer.disconnect();
+      offFaded();
       document.removeEventListener("visibilitychange", sync);
     };
   }, []);
@@ -57,6 +66,12 @@ export function GlobeScene() {
     <div ref={containerRef} className="absolute inset-0">
       <Canvas
         frameloop={active ? "always" : "never"}
+        // Size the drawing buffer from layout (offsetWidth/Height), not
+        // getBoundingClientRect: the scroll scene CSS-scales this wrapper up to
+        // 3.6×, which would otherwise resize the buffer to ~13× the pixels. The
+        // canvas sits in a pinned section, so it never needs re-measuring on
+        // scroll either.
+        resize={{ offsetSize: true, scroll: false }}
         camera={{ position: [0, 0.4, 3.2], fov: 45 }}
         gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
         dpr={dpr}
