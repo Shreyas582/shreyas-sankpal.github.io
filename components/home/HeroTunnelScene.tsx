@@ -5,7 +5,7 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { LocatorHUD } from "@/components/home/LocatorHUD";
 import { HeroName } from "@/components/home/HeroName";
-import { getLenis, setGliding } from "@/lib/smoothScroll";
+import { getLenis, isGliding, setGliding } from "@/lib/smoothScroll";
 import { setGlobeFaded } from "@/lib/globeVisibility";
 
 if (typeof window !== "undefined") {
@@ -163,6 +163,7 @@ function PinnedScene({ Globe }: { Globe: ComponentType | null }) {
       const kicker = q("[data-hero-kicker]");
       const name = q("[data-hero-name]");
       const subtitle = q("[data-hero-subtitle]");
+      const cta = q("[data-hero-cta]");
       const hud = q("[data-hud]");
       const scrollHint = q("[data-hero-scroll]");
       const globe = q("[data-globe]");
@@ -195,6 +196,9 @@ function PinnedScene({ Globe }: { Globe: ComponentType | null }) {
         tl.to(kicker, { opacity: 0, y: -24, ease: "power2.in", duration: 0.9 }, 0);
       if (subtitle)
         tl.to(subtitle, { opacity: 0, y: -20, ease: "power2.in", duration: 0.9 }, 0);
+      // autoAlpha so the faded button stops catching clicks over the tunnel.
+      if (cta)
+        tl.to(cta, { autoAlpha: 0, y: -16, ease: "power2.in", duration: 0.9 }, 0);
       if (hud) tl.to(hud, { opacity: 0, x: -60, ease: "power2.in", duration: 0.9 }, 0);
       if (scrollHint)
         tl.to(scrollHint, { opacity: 0, y: 24, ease: "power2.in", duration: 0.7 }, 0);
@@ -261,7 +265,8 @@ function PinnedScene({ Globe }: { Globe: ComponentType | null }) {
           start: "top bottom",
           onEnter: () => {
             const lenis = getLenis();
-            if (!lenis) return;
+            // The hero CTA's glide is already headed for the warroom.
+            if (!lenis || isGliding()) return;
             // Lock + force the glide so leftover wheel/touch momentum can't
             // override it. Without lock the pull-up only "takes" at some scroll
             // speeds and silently no-ops at others (the up-snap below already

@@ -27,6 +27,10 @@ export function setGliding(next: boolean) {
   glideListeners.forEach((l) => l(next));
 }
 
+export function isGliding(): boolean {
+  return gliding;
+}
+
 /** Subscribe to glide changes; the listener is also called once immediately. */
 export function onGlidingChange(listener: GlideListener): () => void {
   glideListeners.add(listener);
